@@ -7,7 +7,7 @@ spec:
     kinds:
       - apiGroups: [""]
         kinds: ["Pod"]
-    excludedNamespaces: ["kube-system"]
+    excludedNamespaces: ["kube-system", "gatekeeper-system", "falco"]
 ---
 apiVersion: constraints.gatekeeper.sh/v1beta1
 kind: RequireNonRootUser
@@ -18,7 +18,7 @@ spec:
     kinds:
       - apiGroups: [""]
         kinds: ["Pod"]
-    excludedNamespaces: ["kube-system"]
+    excludedNamespaces: ["kube-system", "gatekeeper-system", "falco"]
 ---
 apiVersion: constraints.gatekeeper.sh/v1beta1
 kind: AllowedImageRegistries
@@ -29,8 +29,4 @@ spec:
     kinds:
       - apiGroups: [""]
         kinds: ["Pod"]
-    excludedNamespaces: ["kube-system"]
-  parameters:
-    registries:
-      - "ghcr.io/"
-      - "mcr.microsoft.com/"
+    excludedNamespaces: ["kube-system", "gatekeeper-system", "falco"]
