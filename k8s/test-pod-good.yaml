@@ -1,0 +1,27 @@
+# Compliant pod: required labels present, non-privileged, resource limits set — should pass all OPA admission checks
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: good-pod
+  namespace: default
+  labels:
+    app: good-pod
+    owner: warden-test
+spec:
+  containers:
+    - name: good-container
+      image: nginx:1.25
+      securityContext:
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 1000
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "128Mi"
+        limits:
+          cpu: "250m"
+          memory: "256Mi"

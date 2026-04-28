@@ -1,0 +1,39 @@
+# Helm values for Falco: custom rules targeting shell exec, privilege escalation, and sensitive file access
+
+customRules:
+  warden_rules.yaml: |-
+    - rule: Shell Spawned in Container
+      desc: Detects a shell being executed inside a running container
+      condition: spawned_process and container and shell_procs
+      output: >
+        Shell spawned in container
+        (user=%user.name container=%container.name image=%container.image.repository
+        shell=%proc.name parent=%proc.pname cmdline=%proc.cmdline)
+      priority: WARNING
+      tags: [warden, runtime, shell]
+
+    - rule: Privilege Escalation Attempt
+      desc: Detects setuid or setgid binary execution inside a container
+      condition: spawned_process and container and proc.is_suid_exe=true
+      output: >
+        Privilege escalation attempt
+        (user=%user.name proc=%proc.name container=%container.name image=%container.image.repository)
+      priority: CRITICAL
+      tags: [warden, runtime, privilege_escalation]
+
+    - rule: Sensitive File Read in Container
+      desc: Detects reads of credential or shadow files inside a container
+      condition: >
+        open_read and container
+        and (fd.name in (/etc/shadow, /etc/passwd, /root/.ssh/id_rsa))
+      output: >
+        Sensitive file read
+        (user=%user.name file=%fd.name container=%container.name image=%container.image.repository)
+      priority: ERROR
+      tags: [warden, runtime, credential_access]
+
+falcosidekick:
+  enabled: true
+  config:
+    webhook:
+      address: "http://warden-agent.warden-system.svc:8080/alerts"

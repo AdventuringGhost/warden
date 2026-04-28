@@ -1,0 +1,14 @@
+# Intentionally violates OPA policies (privileged, missing labels, no resource limits) — used to verify enforcement
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-pod
+  namespace: default
+spec:
+  containers:
+    - name: bad-container
+      image: ubuntu:latest
+      securityContext:
+        privileged: true
+      command: ["/bin/sh", "-c", "while true; do sleep 3600; done"]
