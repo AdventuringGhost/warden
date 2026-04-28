@@ -1,24 +1,22 @@
-# Input variable definitions for the Warden infrastructure
-
-variable "resource_group_name" {
+variable "subscription_id" {
   type        = string
-  description = "Azure resource group name"
+  description = "Azure subscription ID"
 }
 
 variable "location" {
   type        = string
-  description = "Azure region"
+  description = "Azure region for all resources"
   default     = "eastus"
 }
 
-variable "cluster_name" {
+variable "project_name" {
   type        = string
-  description = "AKS cluster name"
-  default     = "warden-aks"
+  description = "Short project name used as a prefix for all resource names"
+  default     = "warden"
 }
 
-variable "node_count" {
-  type        = number
-  description = "Initial system node pool size"
-  default     = 2
+variable "aks_node_vm_size" {
+  type        = string
+  description = "VM SKU for the AKS system node pool"
+  default     = "Standard_D2s_v3"
 }

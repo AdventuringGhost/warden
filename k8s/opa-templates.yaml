@@ -1,72 +1,82 @@
-# OPA Gatekeeper constraint templates: Rego policy definitions for admission control
-
 apiVersion: templates.gatekeeper.sh/v1
 kind: ConstraintTemplate
 metadata:
-  name: k8srequiredlabels
+  name: blockprivilegedcontainers
 spec:
   crd:
     spec:
       names:
-        kind: K8sRequiredLabels
+        kind: BlockPrivilegedContainers
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package blockprivilegedcontainers
+
+        violation[{"msg": msg}] {
+          c := input.review.object.spec.containers[_]
+          c.securityContext.privileged == true
+          msg := sprintf("privileged container not allowed: %v", [c.name])
+        }
+
+        violation[{"msg": msg}] {
+          c := input.review.object.spec.initContainers[_]
+          c.securityContext.privileged == true
+          msg := sprintf("privileged initContainer not allowed: %v", [c.name])
+        }
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: requirenonrootuser
+spec:
+  crd:
+    spec:
+      names:
+        kind: RequireNonRootUser
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package requirenonrootuser
+
+        pod_non_root {
+          input.review.object.spec.securityContext.runAsNonRoot == true
+        }
+
+        violation[{"msg": msg}] {
+          c := input.review.object.spec.containers[_]
+          not pod_non_root
+          not c.securityContext.runAsNonRoot == true
+          msg := sprintf("container '%v' must set runAsNonRoot: true (or set it at the pod level)", [c.name])
+        }
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: allowedimageregistries
+spec:
+  crd:
+    spec:
+      names:
+        kind: AllowedImageRegistries
       validation:
         openAPIV3Schema:
           properties:
-            labels:
+            registries:
               type: array
               items:
                 type: string
   targets:
     - target: admission.k8s.gatekeeper.sh
       rego: |
-        package k8srequiredlabels
-        violation[{"msg": msg}] {
-          provided := {label | input.review.object.metadata.labels[label]}
-          required := {label | label := input.parameters.labels[_]}
-          missing := required - provided
-          count(missing) > 0
-          msg := sprintf("Missing required labels: %v", [missing])
-        }
----
-apiVersion: templates.gatekeeper.sh/v1
-kind: ConstraintTemplate
-metadata:
-  name: k8snoprivilegedcontainers
-spec:
-  crd:
-    spec:
-      names:
-        kind: K8sNoPrivilegedContainers
-  targets:
-    - target: admission.k8s.gatekeeper.sh
-      rego: |
-        package k8snoprivilegedcontainers
+        package allowedimageregistries
+
         violation[{"msg": msg}] {
           c := input.review.object.spec.containers[_]
-          c.securityContext.privileged == true
-          msg := sprintf("Privileged container not allowed: %v", [c.name])
+          not registry_allowed(c.image)
+          msg := sprintf("image '%v' is not from an allowed registry (allowed: %v)", [c.image, input.parameters.registries])
         }
----
-apiVersion: templates.gatekeeper.sh/v1
-kind: ConstraintTemplate
-metadata:
-  name: k8srequiredresourcelimits
-spec:
-  crd:
-    spec:
-      names:
-        kind: K8sRequiredResourceLimits
-  targets:
-    - target: admission.k8s.gatekeeper.sh
-      rego: |
-        package k8srequiredresourcelimits
-        violation[{"msg": msg}] {
-          c := input.review.object.spec.containers[_]
-          not c.resources.limits.cpu
-          msg := sprintf("Container missing CPU limit: %v", [c.name])
-        }
-        violation[{"msg": msg}] {
-          c := input.review.object.spec.containers[_]
-          not c.resources.limits.memory
-          msg := sprintf("Container missing memory limit: %v", [c.name])
+
+        registry_allowed(image) {
+          reg := input.parameters.registries[_]
+          startswith(image, reg)
         }

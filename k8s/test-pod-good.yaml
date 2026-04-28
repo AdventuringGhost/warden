@@ -1,21 +1,21 @@
-# Compliant pod: required labels present, non-privileged, resource limits set — should pass all OPA admission checks
-
+# Passes all three OPA constraints:
+#   1. BlockPrivilegedContainers  — privileged: false
+#   2. RequireNonRootUser         — runAsNonRoot: true at pod level
+#   3. AllowedImageRegistries     — mcr.microsoft.com is an allowed registry
 apiVersion: v1
 kind: Pod
 metadata:
   name: good-pod
   namespace: default
-  labels:
-    app: good-pod
-    owner: warden-test
 spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
   containers:
     - name: good-container
-      image: nginx:1.25
+      image: mcr.microsoft.com/oss/nginx/nginx:1.25
       securityContext:
         privileged: false
-        runAsNonRoot: true
-        runAsUser: 1000
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
       resources:

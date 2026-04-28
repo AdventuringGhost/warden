@@ -1,33 +1,36 @@
-# OPA Gatekeeper constraint instances: enforce templates against all Pod resources cluster-wide
-
 apiVersion: constraints.gatekeeper.sh/v1beta1
-kind: K8sRequiredLabels
+kind: BlockPrivilegedContainers
 metadata:
-  name: require-app-and-owner-labels
+  name: block-privileged-containers
 spec:
   match:
     kinds:
       - apiGroups: [""]
         kinds: ["Pod"]
+    excludedNamespaces: ["kube-system"]
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: RequireNonRootUser
+metadata:
+  name: require-non-root-user
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    excludedNamespaces: ["kube-system"]
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: AllowedImageRegistries
+metadata:
+  name: allowed-image-registries
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    excludedNamespaces: ["kube-system"]
   parameters:
-    labels: ["app", "owner"]
----
-apiVersion: constraints.gatekeeper.sh/v1beta1
-kind: K8sNoPrivilegedContainers
-metadata:
-  name: no-privileged-containers
-spec:
-  match:
-    kinds:
-      - apiGroups: [""]
-        kinds: ["Pod"]
----
-apiVersion: constraints.gatekeeper.sh/v1beta1
-kind: K8sRequiredResourceLimits
-metadata:
-  name: require-resource-limits
-spec:
-  match:
-    kinds:
-      - apiGroups: [""]
-        kinds: ["Pod"]
+    registries:
+      - "ghcr.io/"
+      - "mcr.microsoft.com/"

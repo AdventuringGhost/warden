@@ -1,4 +1,6 @@
-# Helm values for Falco: custom rules targeting shell exec, privilege escalation, and sensitive file access
+falco:
+  jsonOutput: true
+  jsonIncludeOutputProperty: true
 
 customRules:
   warden_rules.yaml: |-
@@ -12,28 +14,42 @@ customRules:
       priority: WARNING
       tags: [warden, runtime, shell]
 
-    - rule: Privilege Escalation Attempt
+    - rule: Privilege Escalation in Container
       desc: Detects setuid or setgid binary execution inside a container
       condition: spawned_process and container and proc.is_suid_exe=true
       output: >
         Privilege escalation attempt
-        (user=%user.name proc=%proc.name container=%container.name image=%container.image.repository)
+        (user=%user.name proc=%proc.name container=%container.name
+        image=%container.image.repository)
       priority: CRITICAL
       tags: [warden, runtime, privilege_escalation]
 
     - rule: Sensitive File Read in Container
-      desc: Detects reads of credential or shadow files inside a container
+      desc: Detects reads of credential or proc-mem files inside a container
       condition: >
         open_read and container
-        and (fd.name in (/etc/shadow, /etc/passwd, /root/.ssh/id_rsa))
+        and fd.name in (/etc/shadow, /etc/passwd, /root/.ssh/id_rsa, /proc/1/mem)
       output: >
-        Sensitive file read
-        (user=%user.name file=%fd.name container=%container.name image=%container.image.repository)
+        Sensitive file read in container
+        (user=%user.name file=%fd.name container=%container.name
+        image=%container.image.repository)
       priority: ERROR
       tags: [warden, runtime, credential_access]
+
+    - rule: Unexpected Outbound Connection from Container
+      desc: Detects outbound network connections from containers to external destinations
+      condition: >
+        outbound and container
+        and not proc.name in (curl, wget, apt-get, pip, pip3, npm, yarn)
+      output: >
+        Unexpected outbound connection from container
+        (user=%user.name proc=%proc.name container=%container.name
+        image=%container.image.repository dest=%fd.rip:%fd.rport)
+      priority: WARNING
+      tags: [warden, network, exfiltration]
 
 falcosidekick:
   enabled: true
   config:
     webhook:
-      address: "http://warden-agent.warden-system.svc:8080/alerts"
+      address: "http://warden-agent.warden-system.svc:8080/alert"
